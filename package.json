@@ -1,0 +1,41 @@
+{
+  "name": "ai-misinformation-reviewer",
+  "version": "1.0.0",
+  "description": "An AI-powered Independent Reviewer System designed to combat misinformation on social media platforms, specifically targeting users in Telangana and Andhra Pradesh.",
+  "main": "index.js",
+  "scripts": {
+    "dev": "concurrently \"npm run dev:backend\" \"npm run dev:frontend\"",
+    "dev:backend": "cd backend && npm run dev",
+    "dev:frontend": "cd frontend && npm start",
+    "build": "cd frontend && npm run build",
+    "start": "cd backend && npm start",
+    "install:all": "npm install && cd backend && npm install && cd ../frontend && npm install",
+    "test": "cd backend && npm test && cd ../frontend && npm test",
+    "lint": "cd backend && npm run lint && cd ../frontend && npm run lint",
+    "setup": "npm run install:all && npm run setup:env",
+    "setup:env": "cp config/.env.example backend/.env && cp config/.env.example frontend/.env.local"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/your-org/ai-misinformation-reviewer.git"
+  },
+  "keywords": [
+    "misinformation",
+    "social-media",
+    "nlp",
+    "fact-checking",
+    "ai",
+    "transparency",
+    "telangana",
+    "andhra-pradesh"
+  ],
+  "author": "Your Organization",
+  "license": "MIT",
+  "devDependencies": {
+    "concurrently": "^8.2.0"
+  },
+  "engines": {
+    "node": ">=16.0.0",
+    "npm": ">=8.0.0"
+  }
+}
