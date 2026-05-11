@@ -40,7 +40,11 @@ An AI-powered Independent Reviewer System designed to combat misinformation on s
 - **Testing**: Jest with Supertest
 
 ### Key Dependencies
-- **NLP Libraries**: @tensorflow/tfjs-node, natural, sentiment, compromise
+- **NLP Libraries**: 
+  - `@xenova/transformers` - ONNX-based transformer models
+  - `ai4bharat/indic-bert` - Multilingual Indian language model
+  - `cardiffnlp/twitter-roberta` - Social media hate speech detection
+  - `natural`, `sentiment`, `compromise` - Rule-based NLP fallbacks
 - **Security**: helmet, express-rate-limit, bcryptjs
 - **Monitoring**: winston (logging), morgan (HTTP logging)
 - **Background Jobs**: node-cron
@@ -171,13 +175,95 @@ See `backend/src/models/` for detailed schema definitions.
 
 ## 🤖 NLP Pipeline
 
+### Hybrid Architecture
+
+The system uses a **hybrid NLP pipeline** combining state-of-the-art transformer models with rule-based systems:
+
+```
+┌─────────────────────────────────────────┐
+│         Input Tweet/Content             │
+└──────────────┬──────────────────────────┘
+               │
+    ┌──────────┴──────────┐
+    │                     │
+┌───▼────┐         ┌──────▼──────┐
+│IndicBERT│        │Twitter      │
+│         │        │RoBERTa      │
+└───┬────┘         └──────┬──────┘
+    │                     │
+    │Misinformation       │Hate Speech
+    │Score                │Score
+    │                     │
+    └─────────┬───────────┘
+              │
+      ┌───────▼────────┐
+      │Ensemble Layer  │
+      │(Weighted Avg)  │
+      └───────┬────────┘
+              │
+      ┌───────▼────────┐
+      │Classification  │
+      │+ Explainability│
+      └────────────────┘
+```
+
+### Primary Models
+
+1. **IndicBERT (ai4bharat/indic-bert)**
+   - Trained on 12 Indian languages (Telugu, Hindi, Tamil, etc.)
+   - Handles code-mixing and transliteration
+   - Primary engine for misinformation detection
+   - Lightweight quantized version for production
+
+2. **Twitter-RoBERTa (cardiffnlp)**
+   - Pre-trained on 140M+ tweets
+   - Specialized in hate speech and abusive tone detection
+   - Excellent at detecting sarcasm and dog whistles
+
+3. **Rule-Based Systems (Fallback)**
+   - Pattern matching for regional slurs and threats
+   - Source credibility analysis
+   - Telugu/Hindi/English language patterns
+
+### Processing Steps
+
 1. **Content Ingestion**: Retrieve reported content via Twitter API
-2. **Text Preprocessing**: Clean and normalize text data
-3. **Sentiment Analysis**: Analyze emotional tone and sentiment
-4. **Misinformation Detection**: Apply ML models to detect false information
-5. **Topic Classification**: Categorize content by topic and risk level
-6. **Human Review**: Route high-risk content to human reviewers
-7. **Decision Logging**: Record all decisions for transparency
+2. **Text Preprocessing**: 
+   - Clean and normalize text
+   - Handle transliteration (e.g., "Modi fake hai" → mixed script detection)
+   - Extract regional features
+3. **Parallel Model Inference**:
+   - IndicBERT → Misinformation probability
+   - Twitter-RoBERTa → Hate speech score
+   - Rule-based → Fallback + context signals
+4. **Ensemble Scoring**: Weighted combination of model outputs
+5. **Risk Assessment**: Multi-dimensional risk calculation
+6. **Human Review Routing**: High-risk content flagged for reviewers
+7. **Explainability**: SHAP-like explanations for transparency
+8. **Audit Logging**: Complete decision trail
+
+### Ensemble Formula
+
+```javascript
+finalMisinfoScore = 
+  indicBERT_score × 0.6 +
+  ruleBased_score × 0.3 +
+  emotionalManipulation × 0.1
+
+overallRisk = 
+  misinformationScore × 0.5 +
+  hateSpeechScore × 0.35 +
+  emotionalManipulation × 0.15
+```
+
+### Regional Features
+
+- **Telugu Support**: Unicode detection, transliteration handling, regional slurs
+- **Hindi Support**: Devanagari script, code-mixing patterns
+- **Code-Mixing Detection**: Automatic detection of mixed-script text
+- **Regional Context**: Telangana/Andhra Pradesh political keywords
+
+See `/backend/src/nlp/README.md` for detailed technical documentation.
 
 ## 🌍 Localization
 
