@@ -62,15 +62,24 @@ export interface Report {
 }
 
 export interface CreateReportData {
-  title: string;
-  content: {
-    text: string;
-    url?: string;
-    platform?: string;
+  targetAccount: {
+    twitterHandle: string;
+    twitterUserId?: string;
   };
-  category?: string;
-  priority?: 'low' | 'medium' | 'high' | 'critical';
-  anonymous?: boolean;
+  reportDetails: {
+    category: string;
+    description: string;
+    urgencyLevel?: 'low' | 'medium' | 'high' | 'critical';
+    evidence?: Array<{
+      type: 'tweet' | 'image' | 'video' | 'link' | 'document';
+      url?: string;
+      description?: string;
+    }>;
+  };
+  geolocation?: {
+    state?: 'Telangana' | 'Andhra Pradesh';
+    city?: string;
+  };
 }
 
 export interface ReportFilters {
@@ -266,6 +275,22 @@ class ReportsService {
     });
     return response.data;
   }
+
+  /**
+   * Update report status
+   */
+  async updateReportStatus(id: string, status: string): Promise<{ success: boolean; data: Report }> {
+    const response = await apiClient.patch(`/reports/${id}/status`, { status });
+    return response.data;
+  }
+
+  /**
+   * Trigger manual NLP processing
+   */
+  async processReportNLP(id: string): Promise<{ success: boolean; message: string }> {
+    const response = await apiClient.post(`/reports/${id}/process`);
+    return response.data;
+  }
 }
 
 // Export singleton instance
@@ -276,5 +301,7 @@ export const getReports = (params?: ReportFilters) => reportsService.getReports(
 export const createReport = (data: CreateReportData) => reportsService.createReport(data);
 export const getReportById = (id: string) => reportsService.getReportById(id);
 export const getMyReports = (params?: ReportFilters) => reportsService.getMyReports(params);
+export const updateReportStatus = (id: string, status: string) => reportsService.updateReportStatus(id, status);
+export const processReportNLP = (id: string) => reportsService.processReportNLP(id);
 
 export default reportsService;

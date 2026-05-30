@@ -1,4 +1,5 @@
 import { io, Socket } from 'socket.io-client';
+import { TokenManager } from './api';
 
 // Socket.IO client configuration
 const SOCKET_URL = import.meta.env.VITE_WS_URL || 'http://localhost:3001';
@@ -26,7 +27,7 @@ class SocketService {
       timeout: 10000,
       transports: ['websocket', 'polling'],
       auth: {
-        token: token || localStorage.getItem('token'),
+        token: token || TokenManager.getAccessToken(),
       },
     });
 

@@ -4,17 +4,17 @@ const analyticsController = require('../controllers/analyticsController');
 const { authenticate, checkPermission } = require('../middleware/auth');
 const { queryValidation, handleValidationErrors } = require('../utils/validators');
 
-// All routes require authentication and analytics access
 router.use(authenticate);
-router.use(checkPermission('access_analytics'));
 
-// Get dashboard statistics
+// Dashboard is available to all authenticated users (scoped when analytics access is missing)
 router.get(
   '/dashboard',
   queryValidation.dateRange,
   handleValidationErrors,
   analyticsController.getDashboardStats
 );
+
+router.use(checkPermission('access_analytics'));
 
 // Get report trends over time
 router.get('/trends', analyticsController.getReportTrends);
@@ -24,6 +24,7 @@ router.get('/metrics', analyticsController.getClassificationMetrics);
 
 // Get geographic distribution of reports
 router.get('/geographic', analyticsController.getGeographicDistribution);
+router.get('/geography', analyticsController.getGeographicDistribution);
 
 // Get top reported accounts
 router.get('/top-accounts', analyticsController.getTopReportedAccounts);

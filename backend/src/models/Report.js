@@ -102,6 +102,21 @@ const reportSchema = new mongoose.Schema({
       completedAt: Date
     }
   },
+  comments: [{
+    user: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      required: true
+    },
+    content: {
+      type: String,
+      required: true
+    },
+    createdAt: {
+      type: Date,
+      default: Date.now
+    }
+  }],
   priority: {
     type: Number,
     min: 1,

@@ -267,10 +267,73 @@ const updateReportStatus = async (reportId, status, userId) => {
   }
 };
 
+/**
+ * Get comments for a report
+ */
+const getReportComments = async (reportId) => {
+  try {
+    const report = await Report.findById(reportId)
+      .populate('comments.user', 'username email userType');
+
+    if (!report) {
+      throw new Error('Report not found');
+    }
+
+    return report.comments || [];
+  } catch (error) {
+    logger.error('Get report comments error:', error);
+    throw error;
+  }
+};
+
+/**
+ * Add comment to a report
+ */
+const addReportComment = async (reportId, userId, content) => {
+  try {
+    const report = await Report.findById(reportId);
+
+    if (!report) {
+      throw new Error('Report not found');
+    }
+
+    if (!report.comments) {
+      report.comments = [];
+    }
+
+    report.comments.push({
+      user: userId,
+      content,
+      createdAt: new Date(),
+    });
+
+    await report.save();
+
+    // Log comment action
+    await AuditLog.logAction(
+      'add_comment',
+      { userId, isSystemAction: false },
+      { entityType: 'report', entityId: reportId },
+      { description: `Added a comment on report ${report.reportId}` }
+    );
+
+    // Retrieve populated comment to return to client
+    const updated = await Report.findById(reportId)
+      .populate('comments.user', 'username email userType');
+
+    return updated.comments[updated.comments.length - 1];
+  } catch (error) {
+    logger.error('Add report comment error:', error);
+    throw error;
+  }
+};
+
 module.exports = {
   createReport,
   processReportNLP,
   getReports,
   getReportById,
   updateReportStatus,
+  getReportComments,
+  addReportComment,
 };

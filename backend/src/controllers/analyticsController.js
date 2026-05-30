@@ -12,7 +12,11 @@ const getDashboardStats = asyncHandler(async (req, res) => {
   if (startDate) filters.startDate = startDate;
   if (endDate) filters.endDate = endDate;
 
-  const stats = await analyticsService.getDashboardStats(filters);
+  const hasAnalyticsAccess = req.user.permissions?.includes('access_analytics');
+  const stats = await analyticsService.getDashboardStats(filters, {
+    userId: req.user._id,
+    scopeToUser: !hasAnalyticsAccess,
+  });
 
   res.json(
     formatResponse(true, stats, 'Dashboard statistics retrieved successfully')

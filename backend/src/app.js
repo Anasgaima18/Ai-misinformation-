@@ -1,6 +1,7 @@
 require('dotenv').config();
 const express = require('express');
 const http = require('http');
+const cookieParser = require('cookie-parser');
 const cors = require('cors');
 const helmet = require('helmet');
 const morgan = require('morgan');
@@ -81,6 +82,7 @@ const corsOptions = {
   maxAge: 86400,
 };
 app.use(cors(corsOptions));
+app.use(cookieParser());
 
 // Body parsing with size limits
 app.use(express.json({ 

@@ -6,29 +6,35 @@ import { socketService } from './socketService';
 // ============================================================================
 
 export interface DashboardStats {
-  overview: {
+  overview?: {
     totalReports: number;
-    pendingReports: number;
-    classifiedReports: number;
-    verifiedReports: number;
-    activeUsers: number;
-    avgResponseTime: number;
+    totalClassifications?: number;
+    totalUsers?: number;
+    averageProcessingTime?: number;
+    pendingReports?: number;
+    classifiedReports?: number;
+    verifiedReports?: number;
+    activeUsers?: number;
+    avgResponseTime?: number;
   };
-  riskDistribution: {
+  classificationsByRisk?: Record<string, number>;
+  reportsByCategory?: Record<string, number>;
+  recentReports?: Array<Record<string, unknown>>;
+  riskDistribution?: {
     low: number;
     medium: number;
     high: number;
     critical: number;
   };
-  categoryBreakdown: Record<string, number>;
-  recentActivity: Array<{
+  categoryBreakdown?: Record<string, number>;
+  recentActivity?: Array<{
     id: string;
     type: string;
     message: string;
     timestamp: string;
     user?: string;
   }>;
-  performance: {
+  performance?: {
     accuracyRate: number;
     processingSpeed: number;
     userSatisfaction: number;
@@ -94,7 +100,7 @@ class AnalyticsService {
    * Get report trends over time
    */
   async getReportTrends(options?: {
-    period?: 'day' | 'week' | 'month' | 'year';
+    period?: 'day' | 'week' | 'month' | 'year' | '7days' | '30days' | '90days' | '1year';
     dateFrom?: string;
     dateTo?: string;
   }): Promise<{ success: boolean; data: TrendData[] }> {
@@ -140,7 +146,7 @@ class AnalyticsService {
    * Get geographic distribution
    */
   async getGeographicDistribution(): Promise<{ success: boolean; data: Record<string, number> }> {
-    const response = await apiClient.get('/analytics/geography');
+    const response = await apiClient.get('/analytics/geographic');
     return response.data;
   }
 

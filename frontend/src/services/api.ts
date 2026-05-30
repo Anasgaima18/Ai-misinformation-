@@ -181,8 +181,11 @@ apiClient.interceptors.response.use(
             refreshToken,
           });
 
-          const { accessToken, expiresIn } = response.data.data;
+          const { accessToken, refreshToken: nextRefreshToken, expiresIn } = response.data.data;
           TokenManager.setAccessToken(accessToken, expiresIn);
+          if (nextRefreshToken) {
+            TokenManager.setRefreshToken(nextRefreshToken);
+          }
           
           isRefreshing = false;
           onTokenRefreshed(accessToken);

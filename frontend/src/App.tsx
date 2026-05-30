@@ -1,49 +1,28 @@
 import { useEffect, useState } from 'react';
-import { Routes, Route, Navigate } from 'react-router-dom';
-import { useSelector, useDispatch } from 'react-redux';
+import { AnimatePresence, MotionConfig } from 'framer-motion';
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { useDispatch, useSelector } from 'react-redux';
+import AuthenticatedLayout from './components/layout/AuthenticatedLayout';
 import LandingPage from './pages/LandingPage/LandingPage';
 import DashboardPage from './pages/DashboardPage/DashboardPage';
 import ReportsPage from './pages/ReportsPage/ReportsPage';
+import ReportDetailPage from './pages/ReportsPage/ReportDetailPage';
 import AnalyticsPage from './pages/AnalyticsPage/AnalyticsPage';
-import { RootState, AppDispatch } from './redux/store';
-import { Navbar } from './components/Navigation';
+import ClassificationsPage from './pages/ClassificationsPage/ClassificationsPage';
+import UsersPage from './pages/UsersPage/UsersPage';
+import AuthPage from './pages/AuthPage/AuthPage';
+import PageState from './components/ui/PageState';
+import AnimatedPage from './components/layout/AnimatedPage';
 import { initializeAuth } from './redux/slices/authSlice';
 import { socketService } from './services/socketService';
-
-// Loading Spinner Component
-const LoadingSpinner = () => (
-  <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-gray-900 via-purple-900 to-gray-900">
-    <div className="text-center">
-      <div className="relative w-20 h-20 mx-auto mb-4">
-        <div className="absolute inset-0 border-4 border-purple-500/30 rounded-full"></div>
-        <div className="absolute inset-0 border-4 border-transparent border-t-purple-500 rounded-full animate-spin"></div>
-      </div>
-      <p className="text-white/70 text-lg">Loading...</p>
-    </div>
-  </div>
-);
-
-// Protected Route Component
-const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
-  const { isAuthenticated, status } = useSelector((state: RootState) => state.auth);
-
-  if (status === 'loading' || status === 'idle') {
-    return <LoadingSpinner />;
-  }
-
-  if (!isAuthenticated) {
-    return <Navigate to="/" replace />;
-  }
-
-  return <>{children}</>;
-};
+import { AppDispatch, RootState } from './redux/store';
 
 function App() {
   const dispatch = useDispatch<AppDispatch>();
   const { isAuthenticated, user } = useSelector((state: RootState) => state.auth);
   const [initialized, setInitialized] = useState(false);
+  const location = useLocation();
 
-  // Initialize authentication on app load
   useEffect(() => {
     const init = async () => {
       await dispatch(initializeAuth());
@@ -52,69 +31,55 @@ function App() {
     init();
   }, [dispatch]);
 
-  // Setup socket event handlers for real-time updates
   useEffect(() => {
-    if (isAuthenticated && user) {
-      // Subscribe to user-specific events
-      const handleNotification = (data: unknown) => {
-        // Handle real-time notifications
-        console.log('Notification received:', data);
-      };
-
-      const handleReportUpdate = (data: unknown) => {
-        console.log('Report updated:', data);
-      };
-
-      socketService.subscribe('notification', handleNotification);
-      socketService.subscribe('report:update', handleReportUpdate);
-
-      return () => {
-        socketService.unsubscribe('notification', handleNotification);
-        socketService.unsubscribe('report:update', handleReportUpdate);
-      };
+    if (!isAuthenticated || !user) {
+      return undefined;
     }
+
+    const handleNotification = (data: unknown) => {
+      console.log('Notification received:', data);
+    };
+
+    const handleReportUpdate = (data: unknown) => {
+      console.log('Report updated:', data);
+    };
+
+    socketService.subscribe('notification', handleNotification);
+    socketService.subscribe('report:update', handleReportUpdate);
+
+    return () => {
+      socketService.unsubscribe('notification', handleNotification);
+      socketService.unsubscribe('report:update', handleReportUpdate);
+    };
   }, [isAuthenticated, user]);
 
-  // Show loading while initializing
   if (!initialized) {
-    return <LoadingSpinner />;
+    return <PageState variant="loading" message="Preparing workspace" fullscreen />;
   }
 
   return (
-    <div className="min-h-screen text-white selection:bg-ios-blue selection:text-white">
-      <Navbar />
-      <main className="container mx-auto px-4 py-8">
-        <Routes>
-          <Route path="/" element={<LandingPage />} />
-          <Route
-            path="/dashboard"
-            element={
-              <ProtectedRoute>
-                <DashboardPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/reports"
-            element={
-              <ProtectedRoute>
-                <ReportsPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/analytics"
-            element={
-              <ProtectedRoute>
-                <AnalyticsPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
-      </main>
-    </div>
+    <MotionConfig reducedMotion="user">
+      <div className="min-h-screen bg-background text-foreground">
+        <AnimatePresence mode="wait">
+          <Routes location={location} key={location.pathname}>
+            <Route path="/" element={<AnimatedPage><LandingPage /></AnimatedPage>} />
+            <Route path="/auth" element={<AnimatedPage><AuthPage /></AnimatedPage>} />
+            <Route element={<AuthenticatedLayout />}>
+              <Route path="/dashboard" element={<AnimatedPage><DashboardPage /></AnimatedPage>} />
+              <Route path="/reports" element={<AnimatedPage><ReportsPage /></AnimatedPage>} />
+              <Route path="/reports/:reportId" element={<AnimatedPage><ReportDetailPage /></AnimatedPage>} />
+              <Route path="/analytics" element={<AnimatedPage><AnalyticsPage /></AnimatedPage>} />
+              <Route path="/classifications" element={<AnimatedPage><ClassificationsPage /></AnimatedPage>} />
+              <Route path="/users" element={<AnimatedPage><UsersPage /></AnimatedPage>} />
+            </Route>
+            <Route path="*" element={<Navigate to={isAuthenticated ? '/dashboard' : '/'} replace />} />
+          </Routes>
+        </AnimatePresence>
+      </div>
+    </MotionConfig>
   );
 }
 
 export default App;
+
+

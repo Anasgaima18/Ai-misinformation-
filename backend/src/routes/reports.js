@@ -48,4 +48,17 @@ router.post(
   reportController.processReportNLP
 );
 
+// Comments routes
+router.get(
+  '/:id/comments',
+  authorize('reviewer', 'government'),
+  reportController.getReportComments
+);
+
+router.post(
+  '/:id/comments',
+  authorize('reviewer', 'government'),
+  reportController.addReportComment
+);
+
 module.exports = router;

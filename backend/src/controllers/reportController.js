@@ -112,6 +112,30 @@ const getMyReports = asyncHandler(async (req, res) => {
   );
 });
 
+/**
+ * Get comments for a report
+ */
+const getReportComments = asyncHandler(async (req, res) => {
+  const { id } = req.params;
+  const comments = await reportService.getReportComments(id);
+  res.json(formatResponse(true, comments, 'Comments retrieved successfully'));
+});
+
+/**
+ * Add comment to a report
+ */
+const addReportComment = asyncHandler(async (req, res) => {
+  const { id } = req.params;
+  const { content } = req.body;
+
+  if (!content || !content.trim()) {
+    return res.status(400).json(formatResponse(false, null, 'Comment content is required'));
+  }
+
+  const comment = await reportService.addReportComment(id, req.user._id, content.trim());
+  res.status(201).json(formatResponse(true, comment, 'Comment added successfully'));
+});
+
 module.exports = {
   createReport,
   getReports,
@@ -119,4 +143,6 @@ module.exports = {
   updateReportStatus,
   processReportNLP,
   getMyReports,
+  getReportComments,
+  addReportComment,
 };

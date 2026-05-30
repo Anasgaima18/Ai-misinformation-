@@ -25,7 +25,8 @@ const register = asyncHandler(async (req, res) => {
     formatResponse(true, {
       user: result.user,
       accessToken: result.accessToken,
-      expiresIn: 900 // 15 minutes
+      refreshToken: result.refreshToken,
+      expiresIn: result.expiresIn || 900
     }, 'Registration successful. Please verify your email.')
   );
 });
@@ -68,6 +69,7 @@ const login = asyncHandler(async (req, res) => {
     formatResponse(true, {
       user: result.user,
       accessToken: result.accessToken,
+      refreshToken: result.refreshToken,
       expiresIn: result.expiresIn
     }, 'Login successful')
   );
@@ -101,6 +103,7 @@ const verifyMFA = asyncHandler(async (req, res) => {
     formatResponse(true, {
       user: result.user,
       accessToken: result.accessToken,
+      refreshToken: result.refreshToken,
       expiresIn: result.expiresIn
     }, 'MFA verification successful')
   );
@@ -223,9 +226,14 @@ const refreshToken = asyncHandler(async (req, res) => {
 
   const result = await authService.refreshAccessToken(token, context);
 
+  if (result.refreshToken) {
+    setRefreshTokenCookie(res, result.refreshToken);
+  }
+
   res.json(
     formatResponse(true, {
       accessToken: result.accessToken,
+      refreshToken: result.refreshToken,
       expiresIn: result.expiresIn
     }, 'Token refreshed successfully')
   );

@@ -50,38 +50,43 @@ export default function RegisterForm({ onSuccess, onToggleMode }: RegisterFormPr
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
       <div>
-        <label className="block text-sm font-medium text-gray-700 mb-2">Username</label>
+        <label className="field-label" htmlFor="register-username">Username</label>
         <input
+          id="register-username"
           type="text"
           name="username"
+          autoComplete="username"
           value={formData.username}
           onChange={handleChange}
-          className="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+          className="field-input"
           placeholder="johndoe"
           required
         />
       </div>
 
       <div>
-        <label className="block text-sm font-medium text-gray-700 mb-2">Email</label>
+        <label className="field-label" htmlFor="register-email">Email</label>
         <input
+          id="register-email"
           type="email"
           name="email"
+          autoComplete="email"
           value={formData.email}
           onChange={handleChange}
-          className="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+          className="field-input"
           placeholder="your@email.com"
           required
         />
       </div>
 
       <div>
-        <label className="block text-sm font-medium text-gray-700 mb-2">User Type</label>
+        <label className="field-label" htmlFor="register-usertype">User Type</label>
         <select
+          id="register-usertype"
           name="userType"
           value={formData.userType}
           onChange={handleChange}
-          className="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+          className="field-input"
           required
         >
           <option value="citizen">Citizen</option>
@@ -92,28 +97,30 @@ export default function RegisterForm({ onSuccess, onToggleMode }: RegisterFormPr
       </div>
 
       <div>
-        <label className="block text-sm font-medium text-gray-700 mb-2">Password</label>
+        <label className="field-label" htmlFor="register-password">Password</label>
         <input
+          id="register-password"
           type="password"
           name="password"
+          autoComplete="new-password"
           value={formData.password}
           onChange={handleChange}
-          className="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+          className="field-input"
           placeholder="••••••••"
           required
         />
       </div>
 
       <div>
-        <label className="block text-sm font-medium text-gray-700 mb-2">
-          Confirm Password
-        </label>
+        <label className="field-label" htmlFor="register-confirm-password">Confirm Password</label>
         <input
+          id="register-confirm-password"
           type="password"
           name="confirmPassword"
+          autoComplete="new-password"
           value={formData.confirmPassword}
           onChange={handleChange}
-          className="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+          className="field-input"
           placeholder="••••••••"
           required
         />
@@ -121,7 +128,7 @@ export default function RegisterForm({ onSuccess, onToggleMode }: RegisterFormPr
 
       <button
         type="submit"
-        className="w-full py-3 bg-blue-600 text-white rounded-md hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed font-medium"
+        className="btn-primary w-full py-3 text-sm font-medium mt-2"
         disabled={loading}
       >
         {loading ? 'Creating account...' : 'Sign Up'}
@@ -132,7 +139,7 @@ export default function RegisterForm({ onSuccess, onToggleMode }: RegisterFormPr
           <button
             type="button"
             onClick={onToggleMode}
-            className="text-blue-600 hover:text-blue-700 font-medium text-sm"
+            className="w-full text-center text-primary hover:text-primary/80 font-medium text-sm mt-2 transition-colors"
           >
             Already have an account? Sign in
           </button>

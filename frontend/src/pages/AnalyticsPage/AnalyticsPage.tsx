@@ -1,261 +1,220 @@
-import { useState, Suspense, useRef } from 'react';
+import { useEffect, useState } from 'react';
+import { useSelector } from 'react-redux';
+import { Navigate } from 'react-router-dom';
+import toast from 'react-hot-toast';
 import { format, subDays } from 'date-fns';
-import { motion } from 'framer-motion';
-import { Canvas, useFrame } from '@react-three/fiber';
-import { Float, Stars, MeshDistortMaterial } from '@react-three/drei';
-import * as THREE from 'three';
-import TrendChart from '../../components/Dashboard/TrendChart';
-import RiskDistributionChart from '../../components/Dashboard/RiskDistributionChart';
+import PageHero from '../../components/layout/PageHero';
+import PageState from '../../components/ui/PageState';
+import SpotlightCard from '../../components/reactbits/SpotlightCard';
 import CategoryBarChart from '../../components/Analytics/CategoryBarChart';
-
-// 3D Background Components
-function DataSphere({ position, color, scale = 1 }: { position: [number, number, number]; color: string; scale?: number }) {
-  const meshRef = useRef<THREE.Mesh>(null);
-  
-  useFrame((state) => {
-    if (meshRef.current) {
-      meshRef.current.rotation.x = state.clock.elapsedTime * 0.2;
-      meshRef.current.rotation.y = state.clock.elapsedTime * 0.3;
-    }
-  });
-  
-  return (
-    <Float speed={1.5} rotationIntensity={0.3} floatIntensity={0.5}>
-      <mesh ref={meshRef} position={position} scale={scale}>
-        <icosahedronGeometry args={[1, 1]} />
-        <MeshDistortMaterial color={color} distort={0.3} speed={2} transparent opacity={0.4} wireframe />
-      </mesh>
-    </Float>
-  );
-}
-
-function DataRing({ position, color, rotationSpeed = 0.5 }: { position: [number, number, number]; color: string; rotationSpeed?: number }) {
-  const meshRef = useRef<THREE.Mesh>(null);
-  
-  useFrame((state) => {
-    if (meshRef.current) {
-      meshRef.current.rotation.x = Math.PI / 2;
-      meshRef.current.rotation.z = state.clock.elapsedTime * rotationSpeed;
-    }
-  });
-  
-  return (
-    <mesh ref={meshRef} position={position}>
-      <torusGeometry args={[2, 0.02, 16, 100]} />
-      <meshStandardMaterial color={color} transparent opacity={0.6} />
-    </mesh>
-  );
-}
-
-function AnalyticsScene() {
-  return (
-    <>
-      <ambientLight intensity={0.1} />
-      <pointLight position={[10, 10, 10]} intensity={0.4} color="#0A84FF" />
-      <pointLight position={[-10, -5, 5]} intensity={0.3} color="#BF5AF2" />
-      
-      <DataSphere position={[-6, 3, -10]} color="#0A84FF" scale={1.2} />
-      <DataSphere position={[6, -2, -12]} color="#BF5AF2" scale={0.8} />
-      <DataSphere position={[0, 4, -15]} color="#30D158" scale={1} />
-      
-      <DataRing position={[0, 0, -10]} color="#0A84FF" rotationSpeed={0.3} />
-      <DataRing position={[0, 0, -10]} color="#BF5AF2" rotationSpeed={-0.2} />
-      
-      <Stars radius={50} depth={50} count={1000} factor={3} saturation={0} fade speed={0.3} />
-    </>
-  );
-}
+import RiskDistributionChart from '../../components/Dashboard/RiskDistributionChart';
+import TrendChart from '../../components/Dashboard/TrendChart';
+import analyticsService, { getDashboardStats } from '../../services/analyticsService';
+import { RootState } from '../../redux/store';
 
 export default function AnalyticsPage() {
+  const { user } = useSelector((state: RootState) => state.auth);
   const [dateRange, setDateRange] = useState({
     start: format(subDays(new Date(), 30), 'yyyy-MM-dd'),
     end: format(new Date(), 'yyyy-MM-dd'),
   });
   const [selectedFilter, setSelectedFilter] = useState('all');
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [metrics, setMetrics] = useState({
+    totalReports: 0,
+    totalClassifications: 0,
+    highRisk: 0,
+    accuracy: 0,
+  });
+  const [trendData, setTrendData] = useState<any[]>([]);
+  const [riskData, setRiskData] = useState<any[]>([]);
+  const [categoryData, setCategoryData] = useState<any[]>([]);
 
-  const trendData = [
-    { date: '2024-01-01', reports: 12, classifications: 10, highRisk: 3 },
-    { date: '2024-01-02', reports: 15, classifications: 13, highRisk: 5 },
-    { date: '2024-01-03', reports: 8, classifications: 7, highRisk: 2 },
-    { date: '2024-01-04', reports: 20, classifications: 18, highRisk: 7 },
-    { date: '2024-01-05', reports: 18, classifications: 16, highRisk: 6 },
-    { date: '2024-01-06', reports: 14, classifications: 12, highRisk: 4 },
-    { date: '2024-01-07', reports: 16, classifications: 14, highRisk: 5 },
-  ];
+  const loadAnalytics = async () => {
+    try {
+      setLoading(true);
+      setLoadError(false);
+      const [dashboardResponse, trendsResponse, metricsResponse] = await Promise.all([
+        getDashboardStats({ dateFrom: dateRange.start, dateTo: dateRange.end }),
+        analyticsService.getReportTrends({ period: '30days', dateFrom: dateRange.start, dateTo: dateRange.end }),
+        analyticsService.getClassificationMetrics({ dateFrom: dateRange.start, dateTo: dateRange.end }),
+      ]);
 
-  const riskData = [
-    { name: 'Critical', value: 12, color: '#FF453A' },
-    { name: 'High', value: 24, color: '#FF9F0A' },
-    { name: 'Medium', value: 45, color: '#FFD60A' },
-    { name: 'Low', value: 22, color: '#30D158' },
-  ];
+      const dashboard = dashboardResponse.data;
+      const overview = (dashboard.overview ?? dashboard) as {
+        totalReports?: number;
+        totalClassifications?: number;
+      };
+      const riskDistribution = dashboard.classificationsByRisk || {};
+      const categoryBreakdown = dashboard.reportsByCategory || {};
+      const totalReports = overview.totalReports || 0;
+      const totalCategories = Object.values(categoryBreakdown).reduce(
+        (sum: number, count) => sum + Number(count),
+        0
+      );
 
-  const categoryData = [
-    { category: 'misinformation', count: 45, percentage: 35 },
-    { category: 'hate_speech', count: 32, percentage: 25 },
-    { category: 'fake_news', count: 28, percentage: 22 },
-    { category: 'manipulation', count: 18, percentage: 14 },
-    { category: 'spam', count: 5, percentage: 4 },
-  ];
+      setMetrics({
+        totalReports,
+        totalClassifications: overview.totalClassifications || 0,
+        highRisk: Number(riskDistribution.high || 0) + Number(riskDistribution.critical || 0),
+        accuracy: Math.round((metricsResponse.data?.accuracy || 0) * 100) / 100,
+      });
 
-  const handleApplyFilters = () => {
-    setLoading(true);
-    setTimeout(() => setLoading(false), 1000);
+      setRiskData(
+        Object.entries(riskDistribution).map(([name, value]) => ({
+          name: name.charAt(0).toUpperCase() + name.slice(1),
+          value: value as number,
+          color:
+            name === 'critical'
+              ? '#f87171'
+              : name === 'high'
+                ? '#fbbf24'
+                : name === 'medium'
+                  ? '#93c5fd'
+                  : '#cbd5e1',
+        }))
+      );
+
+      setCategoryData(
+        Object.entries(categoryBreakdown).map(([category, count]) => ({
+          category,
+          count: count as number,
+          percentage: totalCategories ? Math.round(((count as number) / totalCategories) * 100) : 0,
+        }))
+      );
+
+      setTrendData(
+        (trendsResponse.data || []).map((point: any) => ({
+          date: point.date,
+          reports: point.count,
+          classifications: point.count,
+          highRisk: point.categories?.misinformation || 0,
+        }))
+      );
+    } catch (error) {
+      console.error('Failed to load analytics:', error);
+      setLoadError(true);
+      toast.error('Unable to load analytics');
+    } finally {
+      setLoading(false);
+    }
   };
 
+  useEffect(() => {
+    loadAnalytics();
+  }, []);
+
+  if (!user?.permissions?.includes('access_analytics')) {
+    return <Navigate to="/dashboard" replace />;
+  }
+
   return (
-    <div className="relative min-h-screen">
-      {/* 3D Background */}
-      <div className="fixed inset-0 z-0 pointer-events-none">
-        <Canvas camera={{ position: [0, 0, 10], fov: 60 }} dpr={[1, 1.5]}>
-          <Suspense fallback={null}>
-            <AnalyticsScene />
-          </Suspense>
-        </Canvas>
-      </div>
+    <div className="page-shell">
+      <PageHero
+        kicker="Analytics"
+        title="Review intelligence"
+        description="Filter by date range and category to inspect report volume, classifier accuracy, and risk concentration."
+        actions={
+          <button type="button" className="btn-primary" onClick={loadAnalytics} disabled={loading}>
+            {loading ? 'Refreshing...' : 'Refresh data'}
+          </button>
+        }
+      />
 
-      {/* Gradient Overlays */}
-      <div className="fixed inset-0 bg-gradient-to-b from-black/50 via-transparent to-black/80 z-5 pointer-events-none" />
-      <div className="fixed top-0 right-0 w-[500px] h-[500px] bg-cyan-500/10 rounded-full blur-[150px] z-5 pointer-events-none" />
-      <div className="fixed bottom-0 left-0 w-[500px] h-[500px] bg-purple-500/10 rounded-full blur-[150px] z-5 pointer-events-none" />
+      {loadError ? (
+        <PageState
+          variant="error"
+          message="Analytics unavailable"
+          description="We could not load analytics for the selected range."
+          action={
+            <button type="button" className="btn-primary" onClick={loadAnalytics}>
+              Retry
+            </button>
+          }
+        />
+      ) : null}
 
-      {/* Content */}
-      <div className="relative z-10 p-6 lg:p-8 space-y-8">
-        {/* Header */}
-        <motion.div initial={{ opacity: 0, y: -20 }} animate={{ opacity: 1, y: 0 }}>
-          <h1 className="text-4xl lg:text-5xl font-bold text-white tracking-tight">Analytics Dashboard</h1>
-          <p className="text-gray-400 mt-2">
-            Comprehensive insights and visualizations for misinformation detection
-          </p>
-        </motion.div>
-
-        {/* Filters Section */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.1 }}
-          className="p-6 rounded-3xl bg-white/5 backdrop-blur-xl border border-white/10"
-        >
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-            <div>
-              <label className="block text-sm font-medium text-gray-300 mb-2">Start Date</label>
-              <input
-                type="date"
-                value={dateRange.start}
-                onChange={(e) => setDateRange({ ...dateRange, start: e.target.value })}
-                className="w-full px-4 py-3 rounded-xl bg-white/5 border border-white/10 text-white focus:outline-none focus:border-cyan-500/50"
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-300 mb-2">End Date</label>
-              <input
-                type="date"
-                value={dateRange.end}
-                onChange={(e) => setDateRange({ ...dateRange, end: e.target.value })}
-                className="w-full px-4 py-3 rounded-xl bg-white/5 border border-white/10 text-white focus:outline-none focus:border-cyan-500/50"
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-300 mb-2">Category</label>
-              <select
-                value={selectedFilter}
-                onChange={(e) => setSelectedFilter(e.target.value)}
-                className="w-full px-4 py-3 rounded-xl bg-white/5 border border-white/10 text-white focus:outline-none focus:border-cyan-500/50"
-              >
-                <option value="all" className="bg-gray-900">All Categories</option>
-                <option value="misinformation" className="bg-gray-900">Misinformation</option>
-                <option value="hate_speech" className="bg-gray-900">Hate Speech</option>
-                <option value="fake_news" className="bg-gray-900">Fake News</option>
-                <option value="manipulation" className="bg-gray-900">Manipulation</option>
-              </select>
-            </div>
-            <div className="flex items-end">
-              <motion.button
-                whileHover={{ scale: 1.02 }}
-                whileTap={{ scale: 0.98 }}
-                onClick={handleApplyFilters}
-                disabled={loading}
-                className="w-full py-3 rounded-xl bg-gradient-to-r from-cyan-500 to-purple-500 text-white font-bold shadow-lg shadow-cyan-500/25 disabled:opacity-50"
-              >
-                {loading ? 'Loading...' : 'Apply Filters'}
-              </motion.button>
-            </div>
+      <SpotlightCard className="p-6" spotlightColor="rgba(0, 132, 255, 0.12)">
+        <div className="grid gap-4 md:grid-cols-4">
+          <div>
+            <label className="field-label" htmlFor="analytics-start">Start date</label>
+            <input
+              id="analytics-start"
+              type="date"
+              value={dateRange.start}
+              onChange={(event) => setDateRange({ ...dateRange, start: event.target.value })}
+              className="field-input"
+            />
           </div>
-        </motion.div>
-
-        {/* Key Metrics */}
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
-          {[
-            { label: 'Total Reports', value: '103', change: '+12%', color: 'text-green-400', icon: '📊', gradient: 'from-cyan-500 to-blue-600' },
-            { label: 'Classifications', value: '90', change: '+8%', color: 'text-green-400', icon: '🏷️', gradient: 'from-green-500 to-emerald-600' },
-            { label: 'High Risk', value: '32', change: '+15%', color: 'text-red-400', icon: '⚠️', gradient: 'from-red-500 to-orange-600' },
-            { label: 'Avg Accuracy', value: '87.5%', change: '+2.3%', color: 'text-green-400', icon: '🎯', gradient: 'from-purple-500 to-pink-600' },
-          ].map((metric, index) => (
-            <motion.div
-              key={index}
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.2 + index * 0.1 }}
-              whileHover={{ scale: 1.02, y: -5 }}
-              className="p-6 rounded-2xl bg-white/5 backdrop-blur-xl border border-white/10 hover:border-cyan-500/30 transition-all"
+          <div>
+            <label className="field-label" htmlFor="analytics-end">End date</label>
+            <input
+              id="analytics-end"
+              type="date"
+              value={dateRange.end}
+              onChange={(event) => setDateRange({ ...dateRange, end: event.target.value })}
+              className="field-input"
+            />
+          </div>
+          <div>
+            <label className="field-label" htmlFor="analytics-category">Category</label>
+            <select
+              id="analytics-category"
+              value={selectedFilter}
+              onChange={(event) => setSelectedFilter(event.target.value)}
+              className="field-input"
             >
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm text-gray-400">{metric.label}</p>
-                  <p className="text-3xl font-bold text-white mt-2">{metric.value}</p>
-                  <p className={`text-sm mt-1 ${metric.color}`}>{metric.change} from last month</p>
-                </div>
-                <div className={`w-14 h-14 rounded-2xl bg-gradient-to-br ${metric.gradient} flex items-center justify-center shadow-lg`}>
-                  <span className="text-2xl">{metric.icon}</span>
-                </div>
-              </div>
-            </motion.div>
-          ))}
+              <option value="all">All categories</option>
+              <option value="misinformation">Misinformation</option>
+              <option value="hate_speech">Hate speech</option>
+              <option value="fake_news">Fake news</option>
+              <option value="manipulation">Manipulation</option>
+            </select>
+          </div>
+          <div className="flex items-end">
+            <button type="button" className="btn-secondary w-full" onClick={loadAnalytics} disabled={loading}>
+              {loading ? 'Loading...' : 'Apply filters'}
+            </button>
+          </div>
         </div>
+      </SpotlightCard>
 
-        {/* Charts Grid */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <motion.div
-            initial={{ opacity: 0, x: -20 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ delay: 0.4 }}
-            className="p-6 rounded-3xl bg-white/5 backdrop-blur-xl border border-white/10"
-          >
-            <h3 className="text-lg font-bold text-white mb-6 flex items-center gap-2">
-              <span className="w-3 h-3 rounded-full bg-gradient-to-r from-red-500 to-orange-500" />
-              Risk Distribution
-            </h3>
-            <RiskDistributionChart data={riskData} loading={loading} />
-          </motion.div>
-          <motion.div
-            initial={{ opacity: 0, x: 20 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ delay: 0.5 }}
-            className="p-6 rounded-3xl bg-white/5 backdrop-blur-xl border border-white/10"
-          >
-            <h3 className="text-lg font-bold text-white mb-6 flex items-center gap-2">
-              <span className="w-3 h-3 rounded-full bg-gradient-to-r from-cyan-500 to-blue-500" />
-              Category Breakdown
-            </h3>
-            <CategoryBarChart data={categoryData} loading={loading} />
-          </motion.div>
-        </div>
-
-        {/* Trend Chart - Full Width */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.6 }}
-          className="p-6 rounded-3xl bg-white/5 backdrop-blur-xl border border-white/10"
-        >
-          <h3 className="text-lg font-bold text-white mb-6 flex items-center gap-2">
-            <span className="w-3 h-3 rounded-full bg-gradient-to-r from-green-500 to-cyan-500" />
-            Report Trends
-          </h3>
-          <TrendChart data={trendData} loading={loading} />
-        </motion.div>
+      <div className="mt-8 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+        {[
+          { label: 'Total reports', value: String(metrics.totalReports) },
+          { label: 'Classifications', value: String(metrics.totalClassifications) },
+          { label: 'High risk', value: String(metrics.highRisk) },
+          { label: 'Avg accuracy', value: `${metrics.accuracy}%` },
+        ].map((metric) => (
+          <SpotlightCard key={metric.label} className="p-5" spotlightColor="rgba(255, 255, 255, 0.12)">
+            <p className="text-xs uppercase tracking-[0.18em] text-muted-foreground">{metric.label}</p>
+            <p className="mt-3 font-display text-4xl text-foreground">{metric.value}</p>
+          </SpotlightCard>
+        ))}
       </div>
+
+      <div className="mt-8 grid gap-6 xl:grid-cols-2">
+        <SpotlightCard className="p-6" spotlightColor="rgba(255, 255, 255, 0.12)">
+          <h2 className="font-display text-2xl text-foreground">Risk distribution</h2>
+          <div className="mt-6">
+            <RiskDistributionChart data={riskData} loading={loading} />
+          </div>
+        </SpotlightCard>
+        <SpotlightCard className="p-6" spotlightColor="rgba(255, 255, 255, 0.12)">
+          <h2 className="font-display text-2xl text-foreground">Category breakdown</h2>
+          <div className="mt-6">
+            <CategoryBarChart data={categoryData} loading={loading} />
+          </div>
+        </SpotlightCard>
+      </div>
+
+      <SpotlightCard className="mt-6 p-6" spotlightColor="rgba(255, 255, 255, 0.12)">
+        <h2 className="font-display text-2xl text-foreground">Thirty-day report trend</h2>
+        <div className="mt-6">
+          <TrendChart data={trendData} loading={loading} title="" />
+        </div>
+      </SpotlightCard>
     </div>
   );
 }

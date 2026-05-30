@@ -6,14 +6,21 @@ const logger = require('../utils/logger');
 /**
  * Get dashboard statistics
  */
-const getDashboardStats = async (filters = {}) => {
+const getDashboardStats = async (filters = {}, options = {}) => {
   try {
+    const { userId, scopeToUser = false } = options;
     const dateFilter = filters.startDate && filters.endDate ? {
       createdAt: {
         $gte: new Date(filters.startDate),
         $lte: new Date(filters.endDate),
       },
     } : {};
+    const scopedReportFilter = scopeToUser && userId
+      ? { ...dateFilter, reportedBy: userId }
+      : dateFilter;
+    const scopedReportIds = scopeToUser
+      ? await Report.find(scopedReportFilter).distinct('_id')
+      : [];
 
     const [
       totalReports,
@@ -24,32 +31,38 @@ const getDashboardStats = async (filters = {}) => {
       classificationsByRisk,
       recentReports,
     ] = await Promise.all([
-      Report.countDocuments(dateFilter),
-      Classification.countDocuments(dateFilter),
-      User.countDocuments({ isActive: true }),
+      Report.countDocuments(scopedReportFilter),
+      scopeToUser
+        ? Classification.countDocuments({ relatedReport: { $in: scopedReportIds } })
+        : Classification.countDocuments(dateFilter),
+      scopeToUser ? 1 : User.countDocuments({ isActive: true }),
       Report.aggregate([
-        { $match: dateFilter },
+        { $match: scopedReportFilter },
         { $group: { _id: '$status', count: { $sum: 1 } } },
       ]),
       Report.aggregate([
-        { $match: dateFilter },
+        { $match: scopedReportFilter },
         { $group: { _id: '$reportDetails.category', count: { $sum: 1 } } },
       ]),
-      Classification.aggregate([
-        { $match: dateFilter },
-        { $group: { _id: '$automatedClassification.riskLevel', count: { $sum: 1 } } },
-      ]),
-      Report.find(dateFilter)
+      scopeToUser
+        ? Promise.resolve([])
+        : Classification.aggregate([
+          { $match: dateFilter },
+          { $group: { _id: '$automatedClassification.riskLevel', count: { $sum: 1 } } },
+        ]),
+      Report.find(scopedReportFilter)
         .sort({ createdAt: -1 })
         .limit(10)
         .populate('reportedBy', 'username userType'),
     ]);
 
     // Calculate average processing time
-    const processingTimes = await Classification.aggregate([
-      { $match: dateFilter },
-      { $group: { _id: null, avgTime: { $avg: '$processingMetadata.processingTime' } } },
-    ]);
+    const processingTimes = scopeToUser
+      ? [{ avgTime: 0 }]
+      : await Classification.aggregate([
+        { $match: dateFilter },
+        { $group: { _id: null, avgTime: { $avg: '$processingMetadata.processingTime' } } },
+      ]);
 
     return {
       overview: {
